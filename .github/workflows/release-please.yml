@@ -1,0 +1,42 @@
+# =============================================================================
+# Release Please — dsh-worktree-jump (frederico-kluser/dsh-worktree-jump)
+#
+# Mantém o PR de release e a GitHub Release a partir dos Conventional Commits
+# (release-please-config.json + .release-please-manifest.json), e gera o
+# CHANGELOG.md. Actions fixadas por SHA (`oss-pin-actions.sh`).
+#
+# Este plugin NÃO é publicado em nenhum registo: o artefacto de instalação é o
+# próprio repositório (o commit da tag). Não adicione um job de publicação sem
+# um environment `production` com aprovação manual e secrets lá registados.
+# =============================================================================
+
+name: Release Please
+
+on:
+  push:
+    branches:
+      - "main"
+
+# Privilégio mínimo; o elevado é declarado só no job que precisa dele.
+permissions:
+  contents: read
+
+# Nunca cancelar uma release em curso.
+concurrency:
+  group: release-please-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    name: Release PR / GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write        # criar tags, releases e commits no release PR
+      pull-requests: write   # abrir/atualizar/fechar o PR de release
+    steps:
+      - name: Release Please
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

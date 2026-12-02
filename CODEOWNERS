@@ -1,0 +1,12 @@
+# CODEOWNERS — dsh-worktree-jump
+#
+# Single-maintainer project: one owner reviews every change, and the repository
+# ruleset still requires a pull request (no direct pushes to the protected
+# branches). The last matching pattern wins; keep the most specific rules at
+# the bottom.
+#
+# Repository rule note: files larger than 3 MB are rejected by the push ruleset
+# (max file size = 3 MB). The committed `lib/` bundles are all well below it.
+
+# Default owner for everything in the repository.
+*       @frederico-kluser

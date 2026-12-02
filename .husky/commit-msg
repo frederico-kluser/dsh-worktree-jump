@@ -1,0 +1,5 @@
+#!/usr/bin/env sh
+# .husky/commit-msg — valida a mensagem com o script standalone do repo.
+# Ative os hooks locais com: git config core.hooksPath .husky
+# (o CI valida os mesmos padrões no job `build` de qualquer forma).
+exec sh "$(git rev-parse --show-toplevel)/scripts/check-commit-msg.sh" "$1"

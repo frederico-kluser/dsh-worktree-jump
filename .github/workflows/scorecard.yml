@@ -1,0 +1,53 @@
+# =============================================================================
+# OpenSSF Scorecard — dsh-worktree-jump (frederico-kluser/dsh-worktree-jump)
+#
+# Análise contínua da cadeia de fornecimento; resultados publicados em
+# https://securityscorecards.dev (publish_results: true) e carregados como
+# artefato SARIF para revisão. Actions fixadas por SHA (`oss-pin-actions.sh`).
+# =============================================================================
+
+name: OpenSSF Scorecard
+
+on:
+  branch_protection_rule:   # re-avaliar quando os rulesets mudarem
+  schedule:
+    - cron: "30 5 * * 1"    # semanalmente, segunda-feira às 05:30 UTC
+  push:
+    branches:
+      - "main"
+
+# Privilégio mínimo global; cada job declara a elevação pontual de que precisa.
+permissions: read-all
+
+concurrency:
+  group: scorecard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analysis:
+    name: Scorecard analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      security-events: write  # gravar SARIF em code scanning
+      id-token: write         # OIDC para publicar resultados assinados
+      contents: read
+      actions: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Run analysis
+        uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
+        with:
+          results_file: results.sarif
+          results_format: sarif
+          publish_results: true
+
+      - name: Upload SARIF artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: SARIF file
+          path: results.sarif

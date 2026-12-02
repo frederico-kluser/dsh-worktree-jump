@@ -1,0 +1,6 @@
+#!/usr/bin/env sh
+# .husky/pre-commit — este repositório não tem um linter de ficheiros em stage
+# (o código não tem dependências de runtime e o build é o tsdown do harness).
+# O gate de qualidade é o job `build` do CI; mantenha este hook sem efeitos para
+# não fingir uma verificação que não existe.
+exit 0
