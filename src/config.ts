@@ -1,10 +1,12 @@
 /**
  * Deployment-varying configuration, parsed and validated fail-loud at load.
- * Hand validation keeps the host half free of bare runtime imports (the
- * plugin loads from an arbitrary filesystem location with no node_modules of
- * its own; type imports are erased).
+ * Hand validation keeps the host half free of bare runtime imports beyond
+ * node builtins (the plugin loads from an arbitrary filesystem location with
+ * no node_modules of its own; type imports are erased).
  * @module dsh-worktree-jump/config
  */
+
+import { isAbsolute } from 'node:path'
 
 /** Deployment-varying choices, all overridable from cordis.yml. */
 export interface WorktreeJumpConfig {
@@ -30,7 +32,7 @@ export function parseWorktreeJumpConfig(input: unknown): WorktreeJumpConfig {
   const record = input as Record<string, unknown>
   const worktreeRoot = record['worktreeRoot']
   if (worktreeRoot !== undefined && worktreeRoot !== null) {
-    if (typeof worktreeRoot !== 'string' || !worktreeRoot.startsWith('/')) {
+    if (typeof worktreeRoot !== 'string' || !isAbsolute(worktreeRoot)) {
       throw new Error('worktree-jump: config.worktreeRoot must be an absolute path when set')
     }
   }

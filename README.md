@@ -1,5 +1,10 @@
 # dsh-worktree-jump
 
+[![CI](https://github.com/frederico-kluser/dsh-worktree-jump/actions/workflows/ci.yml/badge.svg)](https://github.com/frederico-kluser/dsh-worktree-jump/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+[![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-yellow.svg)](https://conventionalcommits.org)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/frederico-kluser/dsh-worktree-jump/badge)](https://securityscorecards.dev/viewer/?uri=github.com/frederico-kluser/dsh-worktree-jump)
+
 A DeepSeek Harness (DSH) plugin: **one trigger in the New-Conversation screen that creates a git worktree from the picked folder and starts the conversation inside it.**
 
 In a new conversation (after the workspace folder is picked), a compact chip appears immediately to the **left** of the **Choose workspace** selector — same row, same style: **🌿 New worktree · <repo>**. Click it, type a name (e.g. `my-feature`), confirm — and the conversation starts inside `<repo>/.worktrees/<my-feature>`, with the model working there. The trigger appears only while the conversation is still blank (no message sent yet) and the picked folder is inside a git repository; once the conversation starts, it never shows again.
@@ -108,7 +113,7 @@ Validated at load; a violation fails the load loud (never a permissive fallback)
 
 ## Security model
 
-The surface is two loopback routes behind the composition's existing trust fence — the same fence every first-party web route asks first (`connection.requestRejection`: Host/Origin fence against DNS rebinding + browser authentication). On top of it:
+The surface is three loopback routes admitted by the host **before** any handler runs: each registration declares the explicit `auth: 'required'` policy, and the composition's connection service answers the webserver's `webserver/authorize` hook with the Host/Origin fence against DNS rebinding plus browser authentication. The plugin does not fence requests itself — it targets the host-owned admission API (`auth` policy + `webserver/authorize`) introduced in DSH 0.2.2-rc.2, which removed `connection.requestRejection`. On top of admission:
 
 - **No path is ever accepted from the wire.** The status and create routes take a `sessionId`; the workspace directory, repository root, and worktree path derive from the session's own header and the resolved repository. A malicious page cannot probe arbitrary directories.
 - **Wire validation** on the create body: exactly `application/json`, 64 KiB ceiling, string fields, and the name grammar above. Method guards answer 405; denials are structured and byte-identical per code (no information leaks).
@@ -123,14 +128,16 @@ Build and tests expect a DeepSeek Harness checkout nearby (for the TypeScript to
 ```sh
 DSH_CHECKOUT=/path/to/deepseek-harness npm run setup   # or pnpm run setup
 npm run build      # tsc typecheck + tsdown (node half ESM + browser CJS factory bundle)
-npm test           # 41 node:test cases
+npm test           # 42 node:test cases
 ```
 
-Tests are **fully isolated by construction**: real git only inside `os.tmpdir()` fixtures, no ports, no sockets, no `DSH_HOME` access, no network. Doubles follow behavioral contracts (the subprocess double spawns real processes through the spawn-spec shape, so a runtime change breaks tests loudly); the patch-semantics tests run the vendored harness code (`applyEntryPatches`) itself. The suite asserts the security behaviors adversarially: fence ordering (rejection before any logic), method guards, media-type and body-size refusals, unknown sessions, non-repositories, name forgery, and that the fork always lands on the worktree path — never the original folder.
+Tests are **fully isolated by construction**: real git only inside `os.tmpdir()` fixtures, no ports, no sockets, no `DSH_HOME` access, no network. Doubles follow behavioral contracts (the subprocess double spawns real processes through the spawn-spec shape, so a runtime change breaks tests loudly); the patch-semantics tests run the vendored harness code (`applyEntryPatches`) itself. The suite asserts the security behaviors adversarially: the host-owned admission policy (every route declares `auth: 'required'`), method guards, media-type and body-size refusals, unknown sessions, non-repositories, name forgery, and that the fork always lands on the worktree path — never the original folder.
 
 ## Verified API surface
 
-Everything the plugin touches was checked against real DSH sources, not prose: `webServer.register` exact routes and duplicate-throw semantics (`@deepseek-ai/dsh-host-webserver`), the connection trust fence (`@deepseek-ai/dsh-client-connection` node half, the same call the shipped open-in-app host half makes), `subprocess` spawn-spec subprocesses, `sessionQuery.observeSession` (exact observations with projections), `agents.create` with `meta.cwd` override + seed/inheritedEventCount (`@deepseek-ai/dsh-agent` `CreateAgentOptions`), `agentPresets.resolve/mount`, `workspaceRegistry.create/attachSession`, the `conversation.input.overlay` slot (the shipped `ui-commands` popup is the reference) and the `SessionSnapshot.blank` gate, the client-module `dsh.client`/`exports["./client"]` browser roster, the `__ModuleLoader__.load({id, factory})` CJS-factory bundle contract, and the live user-patch watcher (`watchUserPatches` → `entry.update`, which no-ops unchanged entries — the property that makes hot activation safe).
+Everything the plugin touches was checked against real DSH sources, not prose: `webServer.register` exact routes, the `auth` admission policy, and duplicate-throw semantics (`@deepseek-ai/dsh-host-webserver`; the connection service is what answers `webserver/authorize`, per the `v0.2.2-rc.2` upgrade guide), `subprocess` spawn-spec subprocesses, `sessionQuery.observeSession` (exact observations with projections), `agents.create` with `meta.cwd` override + seed/inheritedEventCount (`@deepseek-ai/dsh-agent` `CreateAgentOptions`), `agentPresets.resolve/mount`, `workspaceRegistry.create/attachSession`, the `conversation.input.overlay` slot (the shipped `ui-commands` popup is the reference) and the `SessionSnapshot.blank` gate, the client-module `dsh.client`/`exports["./client"]` browser roster, the `__ModuleLoader__.load({id, factory})` CJS-factory bundle contract, and the live user-patch watcher (`watchUserPatches` → `entry.update`, which no-ops unchanged entries — the property that makes hot activation safe).
+
+The host half requires **DSH 0.2.2-rc.2 or newer**: that release moved route admission to the web host (`auth` policy + `webserver/authorize`) and removed `connection.requestRejection`.
 
 ## License
 

@@ -1,7 +1,10 @@
 /**
- * HTTP surface of the plugin: two routes behind the composition's connection
- * trust fence (Host/Origin fence + browser authentication), with wire-level
- * body validation and byte-identical denial bodies per code.
+ * HTTP surface of the plugin: three exact routes on the composition's web
+ * server, each registered with the explicit `auth: 'required'` admission
+ * policy. The host admits every request before this module runs (the
+ * connection service answers `webserver/authorize` with the Host/Origin fence
+ * against DNS rebinding + browser authentication), so the handlers own only
+ * method guards, wire-level body validation, and the business logic.
  *
  * - `GET  /dsh-worktree/status?sessionId=<id>` — repository facts the button
  *   gates on (git repo? root? branch? existing worktrees? worktree root).
@@ -33,15 +36,14 @@ export interface WorktreeRouteDeps {
         worktreeRoot?: string;
         gitTimeoutMs: number;
     };
-    /** The connection trust fence; rejection answers are byte-identical denials. */
-    readonly connection: import('./host-services.ts').ConnectionLike;
 }
 /**
- * Register the status and create routes as effects on the composition's web
- * server. Every request passes the trust fence before any logic runs, and the
- * fence's 401/403 is answered without a body, like the host's own denials.
+ * Register the status, create, and start routes as effects on the
+ * composition's web server. Every registration declares `auth: 'required'`,
+ * so the host admits (Host/Origin fence + browser authentication) before any
+ * handler runs; an unauthenticated caller never reaches this module.
  * @param webServer - the composition's web-server service.
- * @param deps - host capability set, configuration, and trust fence.
+ * @param deps - host capability set and configuration.
  * @returns a disposer that removes both routes.
  */
 export declare function registerWorktreeRoutes(webServer: WebServerLike, deps: WorktreeRouteDeps): () => void;

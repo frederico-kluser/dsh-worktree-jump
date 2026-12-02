@@ -6,7 +6,7 @@
  */
 
 import { mkdir } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import type { SessionEvent, SessionId } from '@deepseek-ai/dsh-session/types'
 import { runGit, gitOk, type SubprocessRuntimeLike } from './git.ts'
 import { forkSessionInto, ForkRejection, type ForkHost } from './fork.ts'
@@ -90,7 +90,7 @@ export async function repoFacts(
     repoRoot: inside.repoRoot,
     gitDir: inside.gitDir,
     branch,
-    worktreeRoot: configuredRoot ?? `${inside.repoRoot}/${DEFAULT_WORKTREE_DIRNAME}`,
+    worktreeRoot: configuredRoot ?? join(inside.repoRoot, DEFAULT_WORKTREE_DIRNAME),
     worktrees,
   }
 }
@@ -295,7 +295,7 @@ async function ensureExcluded(fs: FsLike, plan: WorktreePlan): Promise<void> {
   const entry = plan.excludeEntry
   if (entry === undefined) return
   const current = await readFileIfExists(fs, plan.excludeFile)
-  await mkdir(dirnameOf(plan.excludeFile), { recursive: true })
+  await mkdir(dirname(plan.excludeFile), { recursive: true })
   await fs.writeFile(plan.excludeFile, withExcludeEntry(current, entry), 'utf8')
 }
 
@@ -396,7 +396,10 @@ export async function insideWorkTree(
       subprocess, cwd, timeoutMs,
       ['rev-parse', '--path-format=absolute', '--git-common-dir'],
     )
-    return { inside: true, repoRoot, gitDir }
+    // Git prints POSIX-style paths even on Windows; normalize to the platform
+    // form so planned worktree paths and `git worktree list` rows compare
+    // equal and every filesystem consumer receives one spelling.
+    return { inside: true, repoRoot: resolve(repoRoot), gitDir: resolve(gitDir) }
   } catch {
     return { inside: false, repoRoot: '', gitDir: '' }
   }
@@ -459,7 +462,7 @@ export async function worktreeList(
     subprocess, ['git', 'worktree', 'list', '--porcelain'], repoRoot, timeoutMs,
   )
   if (result.exitCode !== 0 || result.signal !== null) return []
-  return parseWorktreeList(result.stdout)
+  return parseWorktreeList(result.stdout).map(row => ({ ...row, path: resolve(row.path) }))
 }
 
 /** Read one UTF-8 file through the injected surface, or undefined when absent. */
@@ -470,12 +473,6 @@ async function readFileIfExists(fs: FsLike, path: string): Promise<string | unde
     if ((error as NodeJS.ErrnoException | null)?.code === 'ENOENT') return undefined
     throw error
   }
-}
-
-/** Directory portion of an absolute file path (node:path dirname twin). */
-function dirnameOf(filePath: string): string {
-  const index = filePath.lastIndexOf('/')
-  return index === -1 ? '.' : filePath.slice(0, index)
 }
 
 /** Re-export so route code imports the plan type from one place. */

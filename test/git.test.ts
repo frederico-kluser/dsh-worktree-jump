@@ -1,7 +1,7 @@
 /** Git execution over the subprocess contract, against real git in temp repos. */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { insideWorkTree, parseWorktreeList, worktreeList } from '../src/service.ts'
 import { gitOk, runGit, GitFailureError } from '../src/git.ts'
 import { FakeSubprocess, makeGitRepo, tempDir, git } from './helpers.ts'
@@ -13,7 +13,7 @@ test('insideWorkTree resolves repo root and common git dir', async () => {
   const inside = await insideWorkTree(subprocess, repo, 10_000)
   assert.equal(inside.inside, true)
   assert.equal(inside.repoRoot, repo)
-  assert.ok(inside.gitDir.endsWith('/.git'))
+  assert.equal(resolve(inside.gitDir), resolve(join(repo, '.git')))
 })
 
 test('insideWorkTree rejects a plain directory', async () => {
@@ -74,6 +74,7 @@ test('worktreeList runs the real command and reflects a new worktree', async () 
   assert.equal(rows.length, 2)
   assert.equal(rows[0]?.branch, 'main')
   assert.equal(rows[1]?.branch, 'wt-a')
+  assert.equal(rows[1]?.path, resolve(join(repo, '.worktrees', 'wt-a')))
 })
 
 test('runGit reports a killed command as a signal outcome', async () => {

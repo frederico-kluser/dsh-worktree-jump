@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { registerWorktreeRoutes } from '../src/routes.ts'
 import { WORKTREE_CREATE_ROUTE, WORKTREE_START_ROUTE, WORKTREE_STATUS_ROUTE } from '../src/shared.ts'
 import {
-  FakeAgents, FakeConnection, FakeSubprocess, FakeWebServer, fakeHost, fakeObservation,
+  FakeAgents, FakeSubprocess, FakeWebServer, fakeHost, fakeObservation,
   fakeRequest, fakeResponse, readExclude, tempDir,
 } from './helpers.ts'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -25,16 +25,14 @@ async function setup() {
   const query = new FakeSessionQuery(sessions as never)
   const subprocess = new FakeSubprocess()
   const agents = new FakeAgents()
-  const connection = new FakeConnection()
   const webServer = new FakeWebServer()
   const host = fakeHost({ query, subprocess, agents: agents as never })
   const disposer = registerWorktreeRoutes(webServer as never, {
     host,
     config: { gitTimeoutMs: 10_000 },
-    connection: connection as never,
   })
   return {
-    dir, repo, sessionId, agents, connection, webServer, disposer,
+    dir, repo, sessionId, agents, webServer, disposer,
     status: expectHandler(webServer, WORKTREE_STATUS_ROUTE),
     create: expectHandler(webServer, WORKTREE_CREATE_ROUTE),
     start: expectHandler(webServer, WORKTREE_START_ROUTE),
@@ -65,13 +63,11 @@ test('routes register exactly three exact routes', async () => {
   assert.ok(routes['webServer'].handler(WORKTREE_START_ROUTE))
 })
 
-test('the trust fence answers before any logic', async () => {
+test('every route declares host authentication at the admission gate', async () => {
   using routes = await setup()
-  routes.connection.rejectWith = 403
-  const res = fakeResponse()
-  await routes.status(fakeRequest({ method: 'GET', url: `${WORKTREE_STATUS_ROUTE}?sessionId=x` }), res)
-  assert.equal(res.record.statusCode, 403)
-  assert.equal(res.record.body, '')
+  for (const path of [WORKTREE_STATUS_ROUTE, WORKTREE_CREATE_ROUTE, WORKTREE_START_ROUTE]) {
+    assert.equal(routes.webServer.auth(path), 'required', `${path} must require an admitted peer`)
+  }
 })
 
 test('status without sessionId answers 400', async () => {
@@ -112,11 +108,11 @@ test('status reports isGitRepo false outside a repository', async () => {
   const query = new FakeSessionQuery({
     'session-plain': fakeObservation({ id: 'session-plain', cwd: plain.path }),
   })
-  const host = fakeHost({ query, subprocess: new FakeSubprocess(), agents: new FakeAgents() as never })
-  const webServer = new FakeWebServer()
-  registerWorktreeRoutes(webServer as never, {
-    host, config: { gitTimeoutMs: 10_000 }, connection: new FakeConnection() as never,
-  })
+    const host = fakeHost({ query, subprocess: new FakeSubprocess(), agents: new FakeAgents() as never })
+    const webServer = new FakeWebServer()
+    registerWorktreeRoutes(webServer as never, {
+      host, config: { gitTimeoutMs: 10_000 },
+    })
   const res = fakeResponse()
   await expectHandler(webServer, WORKTREE_STATUS_ROUTE)(fakeRequest({
     method: 'GET', url: `${WORKTREE_STATUS_ROUTE}?sessionId=session-plain`,
@@ -201,11 +197,11 @@ test('create answers 409 when the session directory is not a repository', async 
   const query = new FakeSessionQuery({
     'session-plain': fakeObservation({ id: 'session-plain', cwd: plain.path }),
   })
-  const host = fakeHost({ query, subprocess: new FakeSubprocess(), agents: new FakeAgents() as never })
-  const webServer = new FakeWebServer()
-  registerWorktreeRoutes(webServer as never, {
-    host, config: { gitTimeoutMs: 10_000 }, connection: new FakeConnection() as never,
-  })
+    const host = fakeHost({ query, subprocess: new FakeSubprocess(), agents: new FakeAgents() as never })
+    const webServer = new FakeWebServer()
+    registerWorktreeRoutes(webServer as never, {
+      host, config: { gitTimeoutMs: 10_000 },
+    })
   const res = fakeResponse()
   await expectHandler(webServer, WORKTREE_CREATE_ROUTE)(fakeRequest({
     method: 'POST',
