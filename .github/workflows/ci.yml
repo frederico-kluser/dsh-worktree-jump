@@ -114,13 +114,24 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Commits conform to Conventional Commits (last 25)
+      - name: Commits introduced by this change conform to Conventional Commits
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           python3 - <<'PY'
-          import re, subprocess, sys
+          import os, re, subprocess, sys
           header = re.compile(r'^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^)]*\))?!?: .+')
           skip = re.compile(r'^(Merge |Revert "|Reapply "|fixup!|squash!)')
-          out = subprocess.run(['git', 'log', '--pretty=tformat:%s', '-n', '25', 'HEAD'],
+          # Only the commits this change introduces are this change's
+          # responsibility: the whole PR range, or the single squash commit on
+          # a push to main. Historical commits are not re-judged.
+          log_args = ['git', 'log', '--pretty=tformat:%s']
+          if os.environ.get('EVENT_NAME') == 'pull_request':
+              log_args.append(f"{os.environ['BASE_SHA']}..HEAD")
+          else:
+              log_args += ['-n1', 'HEAD']
+          out = subprocess.run(log_args,
                                capture_output=True, text=True).stdout
           bad = 0
           for line in out.splitlines():
