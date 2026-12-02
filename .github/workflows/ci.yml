@@ -78,6 +78,9 @@ jobs:
         working-directory: .dsh-checkout
         run: pnpm run build:artifacts
 
+      - name: Install the plugin lockfile (deterministic dependency identities)
+        run: pnpm install --frozen-lockfile
+
       - name: Link the plugin dev environment
         run: DSH_CHECKOUT="$PWD/.dsh-checkout" node scripts/setup-dev-env.mjs
 
