@@ -9,8 +9,10 @@
  * header's cwd is immutable, so the fork IS the transport — same history, new
  * working directory).
  *
- * Routes run behind the composition's connection trust fence; trust is asked
- * first, wire validation second, business logic last.
+ * Routes are admitted by the composition's web host before any handler runs
+ * (each registration declares the explicit `auth: 'required'` policy, answered
+ * by the connection service's `webserver/authorize` hook); wire validation is
+ * second, business logic last.
  * @module dsh-worktree-jump
  */
 import type { Context } from '@deepseek-ai/cordis';
@@ -18,10 +20,12 @@ import type { Context } from '@deepseek-ai/cordis';
 export declare const name = "worktree-jump";
 /**
  * Required services, all Cordis Services of the web composition: webServer
- * (route carrier), connection (trust fence), subprocess (git), sessionQuery
- * (session reads), agents (fork create), agentDefaultModel (provider/model),
- * and workspaceRegistry (sidebar grouping). The fiber stays PENDING until all
- * resolve, then apply runs once.
+ * (route carrier), subprocess (git), sessionQuery (session reads), agents
+ * (fork create), agentDefaultModel (provider/model), and workspaceRegistry
+ * (sidebar grouping). The fiber stays PENDING until all resolve, then apply
+ * runs once. Admission is the web host's job (the webserver's `auth` policy +
+ * the connection service's `webserver/authorize` hook), so no trust-fence
+ * service is injected here.
  */
 export declare const inject: string[];
 /** Deployment configuration (validated, cordis.yml-overridable). */

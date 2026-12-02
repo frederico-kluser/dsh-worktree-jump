@@ -1,10 +1,21 @@
 /** Pure planning tests: name grammar, path composition, exclude maintenance. */
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { parseWorktreeJumpConfig } from '../src/config.ts'
 import {
   DEFAULT_WORKTREE_DIRNAME, excludeContains, planWorktree, validateWorktreeName, withExcludeEntry,
 } from '../src/worktree.ts'
+
+test('config admits an absolute worktree root and rejects a relative one', () => {
+  const absoluteRoot = join(tmpdir(), 'worktrees')
+  assert.equal(parseWorktreeJumpConfig({ worktreeRoot: absoluteRoot }).worktreeRoot, absoluteRoot)
+  assert.throws(() => parseWorktreeJumpConfig({ worktreeRoot: 'relative/dir' }))
+  assert.throws(() => parseWorktreeJumpConfig({ worktreeRoot: '' }))
+  assert.throws(() => parseWorktreeJumpConfig({ gitTimeoutMs: 0 }))
+  assert.equal(parseWorktreeJumpConfig({}).gitTimeoutMs, 30_000)
+})
 
 test('validateWorktreeName admits a safe single segment', () => {
   assert.equal(validateWorktreeName('my-feature'), 'my-feature')

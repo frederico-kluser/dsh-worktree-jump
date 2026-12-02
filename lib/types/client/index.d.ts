@@ -22,7 +22,7 @@ export type { WorktreeJumpKey } from './locales.ts';
 /** Required services: locale registration and the overlay-slot contribution. */
 export declare const inject: string[];
 /**
- * Client plugin body: register the languages, the dictionaries, and the
+ * Client plugin body: register the dictionaries, and the
  * inline trigger.
  * @param ctx - client root context.
  */

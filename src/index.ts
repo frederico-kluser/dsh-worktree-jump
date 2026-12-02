@@ -9,8 +9,10 @@
  * header's cwd is immutable, so the fork IS the transport — same history, new
  * working directory).
  *
- * Routes run behind the composition's connection trust fence; trust is asked
- * first, wire validation second, business logic last.
+ * Routes are admitted by the composition's web host before any handler runs
+ * (each registration declares the explicit `auth: 'required'` policy, answered
+ * by the connection service's `webserver/authorize` hook); wire validation is
+ * second, business logic last.
  * @module dsh-worktree-jump
  */
 
@@ -24,7 +26,7 @@ import type {} from '@deepseek-ai/dsh-agent-default-model'
 import type {} from '@deepseek-ai/dsh-workspace'
 import { parseWorktreeJumpConfig } from './config.ts'
 import { registerWorktreeRoutes } from './routes.ts'
-import type { ConnectionLike, WebServerLike } from './host-services.ts'
+import type { WebServerLike } from './host-services.ts'
 import type { WorktreeHost } from './service.ts'
 import type { SubprocessRuntimeLike } from './git.ts'
 
@@ -33,13 +35,15 @@ export const name = 'worktree-jump'
 
 /**
  * Required services, all Cordis Services of the web composition: webServer
- * (route carrier), connection (trust fence), subprocess (git), sessionQuery
- * (session reads), agents (fork create), agentDefaultModel (provider/model),
- * and workspaceRegistry (sidebar grouping). The fiber stays PENDING until all
- * resolve, then apply runs once.
+ * (route carrier), subprocess (git), sessionQuery (session reads), agents
+ * (fork create), agentDefaultModel (provider/model), and workspaceRegistry
+ * (sidebar grouping). The fiber stays PENDING until all resolve, then apply
+ * runs once. Admission is the web host's job (the webserver's `auth` policy +
+ * the connection service's `webserver/authorize` hook), so no trust-fence
+ * service is injected here.
  */
 export const inject = [
-  'webServer', 'connection', 'subprocess', 'sessionQuery', 'agents', 'agentDefaultModel', 'workspaceRegistry',
+  'webServer', 'subprocess', 'sessionQuery', 'agents', 'agentDefaultModel', 'workspaceRegistry',
 ]
 
 /** Deployment configuration (validated, cordis.yml-overridable). */
@@ -62,7 +66,6 @@ export interface Config {
 export function apply(ctx: Context, config: Config = {}): void {
   const parsed = parseWorktreeJumpConfig(config)
   const webServer = ctx.get('webServer') as unknown as WebServerLike | undefined
-  const connection = ctx.get('connection') as unknown as ConnectionLike | undefined
   const subprocess = ctx.get('subprocess') as unknown as SubprocessRuntimeLike | undefined
   const sessionQuery = ctx.get('sessionQuery') as unknown as WorktreeHost['sessionQuery'] | undefined
   const agents = ctx.get('agents') as unknown as WorktreeHost['agents'] | undefined
@@ -75,10 +78,10 @@ export function apply(ctx: Context, config: Config = {}): void {
   // Fail loud at load: the web composition provides every injected service
   // next to the webserver; a missing one means the plugin mounted where it
   // cannot be hosted (no silent route-less degradation).
-  if (webServer === undefined || connection === undefined || subprocess === undefined
+  if (webServer === undefined || subprocess === undefined
     || sessionQuery === undefined || agents === undefined || agentDefaultModel === undefined) {
     throw new Error(
-      'worktree-jump: a required service (webServer, connection, subprocess, sessionQuery, agents, '
+      'worktree-jump: a required service (webServer, subprocess, sessionQuery, agents, '
       + 'agentDefaultModel) is missing; this plugin requires the standard web composition',
     )
   }
@@ -94,7 +97,7 @@ export function apply(ctx: Context, config: Config = {}): void {
     fs: { mkdir, readFile, writeFile },
   }
   ctx.effect(
-    () => registerWorktreeRoutes(webServer, { host, config: parsed, connection }),
+    () => registerWorktreeRoutes(webServer, { host, config: parsed }),
     'worktree-jump: routes',
   )
 }

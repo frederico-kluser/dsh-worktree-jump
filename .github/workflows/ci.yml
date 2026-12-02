@@ -1,0 +1,164 @@
+# =============================================================================
+# CI — dsh-worktree-jump
+#
+# The plugin is standalone: its host half imports only node builtins and its
+# browser half is a prebuilt module-table bundle, so the plugin itself has zero
+# runtime dependencies. Building and testing it needs a DeepSeek Harness
+# checkout for two build-time things only: the shared TypeScript/tsdown
+# toolchain and the `@deepseek-ai/*` type declarations. This workflow checks the
+# harness out at the pinned tag, installs and builds it, links the plugin's dev
+# environment against it, then builds and tests the plugin.
+#
+# Actions are pinned by commit SHA with the released tag in the trailing comment
+# (`scripts/oss-pin-actions.sh --check` verifies this). The aggregate job is
+# named `build` because that is the required status-check context of the
+# `Governança Principal Restrita` ruleset.
+# =============================================================================
+
+name: CI
+
+on:
+  push:
+    branches:
+      - "main"
+  pull_request:
+
+# Privilégio mínimo: o CI só precisa de ler o repositório.
+permissions:
+  contents: read
+
+# Evita corridas duplicadas no mesmo PR/ramo.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "24.22.3"
+  DSH_REPOSITORY: "deepseek-ai/deepseek-harness"
+  DSH_REF: "dsh-v0.2.3-alpha.3"
+
+jobs:
+  verify:
+    name: Verify & test
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout plugin
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Checkout DeepSeek Harness (build-time toolchain and types)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: ${{ env.DSH_REPOSITORY }}
+          ref: ${{ env.DSH_REF }}
+          path: .dsh-checkout
+          fetch-depth: 1
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Enable pnpm
+        run: corepack enable
+
+      - name: Cache the pnpm store
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-${{ runner.os }}-${{ hashFiles('.dsh-checkout/pnpm-lock.yaml', 'pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-${{ runner.os }}-
+
+      - name: Install the harness toolchain (locked)
+        working-directory: .dsh-checkout
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the harness artifacts (the lib/types the plugin links)
+        working-directory: .dsh-checkout
+        run: pnpm run build:artifacts
+
+      - name: Install the plugin lockfile (deterministic dependency identities)
+        run: pnpm install --frozen-lockfile
+
+      - name: Link the plugin dev environment
+        run: DSH_CHECKOUT="$PWD/.dsh-checkout" node scripts/setup-dev-env.mjs
+
+      - name: Typecheck and build the plugin
+        run: pnpm run build
+
+      - name: Committed bundles are current
+        run: |
+          if ! git diff --quiet -- lib/; then
+            echo "::error::committed lib/ is stale — run 'pnpm run build' and commit the artifacts"
+            git diff --stat -- lib/
+            exit 1
+          fi
+
+      - name: Unit tests
+        run: pnpm test
+
+  # Job AGREGADOR — o seu NOME (`build`) é o `context` exigido pelo ruleset
+  # (.github/rulesets/regras-main.json). Não renomeie sem atualizar o ruleset.
+  # Valida as mensagens de commit e o título do PR: é assim que os Conventional
+  # Commits são impostos TAMBÉM no servidor (a regra de metadata
+  # `commit_message_pattern` é Enterprise-only, este check não é).
+  build:
+    name: build
+    needs: [verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout (full history for the message scan)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Commits introduced by this change conform to Conventional Commits
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          python3 - <<'PY'
+          import os, re, subprocess, sys
+          header = re.compile(r'^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^)]*\))?!?: .+')
+          skip = re.compile(r'^(Merge |Revert "|Reapply "|fixup!|squash!)')
+          # Only the commits this change introduces are this change's
+          # responsibility: the whole PR range, or the single squash commit on
+          # a push to main. Historical commits are not re-judged.
+          log_args = ['git', 'log', '--pretty=tformat:%s']
+          if os.environ.get('EVENT_NAME') == 'pull_request':
+              log_args.append(f"{os.environ['BASE_SHA']}..HEAD")
+          else:
+              log_args += ['-n1', 'HEAD']
+          out = subprocess.run(log_args,
+                               capture_output=True, text=True).stdout
+          bad = 0
+          for line in out.splitlines():
+              line = line.strip()
+              if not line or skip.match(line):
+                  continue
+              subject = re.sub(r'\s+\(#\d+\)$', '', line)   # squash suffix "(#N)"
+              if not header.match(subject) or len(subject) > 72:
+                  print('ERRO: mensagem fora de Conventional Commits:', line)
+                  bad = 1
+              else:
+                  print('OK  :', line)
+          sys.exit(bad)
+          PY
+
+      - name: Pull-request title is a Conventional Commit (squash message)
+        if: github.event_name == 'pull_request'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+          title = os.environ.get('PR_TITLE', '').strip()
+          header = re.compile(r'^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^)]*\))?!?: .+')
+          if not header.match(title) or len(title) > 72:
+              print('ERRO: o título do PR (mensagem do squash) deve ser um Conventional Commit de até 72 chars:')
+              print('     ', title)
+              sys.exit(1)
+          print('OK  :', title)
+          PY

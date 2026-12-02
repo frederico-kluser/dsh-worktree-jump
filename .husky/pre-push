@@ -1,0 +1,17 @@
+#!/usr/bin/env sh
+# .husky/pre-push — recusa push direto para ramos protegidos.
+#
+# O ruleset "Governança Principal Restrita" recusa o mesmo push no GitHub; este
+# hook apenas dá o erro antes de a rede ser tocada. Ative com:
+#   git config core.hooksPath .husky
+protected='^(main|master|develop|release/.*)$'
+
+branch="$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)"
+[ -n "$branch" ] || exit 0
+
+if printf '%s' "$branch" | grep -Eq "$protected"; then
+  printf 'Erro: push direto para "%s" é proibido (ramo protegido) — Solução: git switch -c fix/<slug> e abra um PR\n' "$branch" >&2
+  exit 1
+fi
+
+exit 0

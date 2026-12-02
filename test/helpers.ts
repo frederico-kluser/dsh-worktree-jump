@@ -1,8 +1,8 @@
 /**
  * Test doubles and fixtures: behavioral contract doubles over the host
- * services (subprocess runtime, session query, agents, web server,
- * connection fence) and disposable temp git repositories. Everything runs in
- * os.tmpdir(); no ports are bound and the running DSH home is never touched.
+ * services (subprocess runtime, session query, agents, web server) and
+ * disposable temp git repositories. Everything runs in os.tmpdir(); no ports
+ * are bound and the running DSH home is never touched.
  * @module test/helpers
  */
 
@@ -53,7 +53,9 @@ export async function makeGitRepo(root: string): Promise<string> {
   git(repo, ['config', 'user.email', 'test@example.com'])
   git(repo, ['config', 'user.name', 'Test'])
   git(repo, ['add', '.'])
-  git(repo, ['commit', '-qm', 'init'])
+  // `--no-verify` + no signing: the fixture must not depend on whatever
+  // commit hooks or signing policy the machine running the suite installed.
+  git(repo, ['-c', 'commit.gpgsign=false', 'commit', '-qm', 'init', '--no-verify'])
   return repo
 }
 
@@ -275,33 +277,33 @@ export function fakeHost(options: {
   }
 }
 
-/** The connection fence double: accepts everything unless told to reject. */
-export class FakeConnection {
-  rejectWith: 401 | 403 | undefined
-
-  requestRejection(): 401 | 403 | undefined {
-    return this.rejectWith
-  }
-}
-
-/** A webServer double capturing route registrations. */
+/** A webServer double capturing route registrations (path, admission, handler). */
 export class FakeWebServer {
-  readonly routes = new Map<string, (req: IncomingMessage, res: ServerResponse) => void | Promise<void>>()
+  readonly routes = new Map<string, {
+    auth: 'required' | undefined
+    handler: (req: IncomingMessage, res: ServerResponse) => void | Promise<void>
+  }>()
 
   register(route: {
     kind: string
     path: string
+    auth?: 'required'
     handler: (req: IncomingMessage, res: ServerResponse) => void | Promise<void>
   }): () => void {
     const key = `${route.kind} ${route.path}`
     if (this.routes.has(key)) throw new Error(`duplicate route ${key}`)
-    this.routes.set(key, route.handler)
+    this.routes.set(key, { auth: route.auth, handler: route.handler })
     return () => { this.routes.delete(key) }
   }
 
   /** The registered exact-route handler for a path (or undefined). */
   handler(path: string): ((req: IncomingMessage, res: ServerResponse) => void | Promise<void>) | undefined {
-    return this.routes.get(`exact ${path}`)
+    return this.routes.get(`exact ${path}`)?.handler
+  }
+
+  /** The admission policy declared for an exact route (or undefined). */
+  auth(path: string): 'required' | undefined {
+    return this.routes.get(`exact ${path}`)?.auth
   }
 }
 

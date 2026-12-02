@@ -38,19 +38,19 @@ export interface SessionQueryEngineLike {
 }
 
 /**
- * The connection service's trust-fence slice (node half of the web
- * connection package): every route asks for a rejection first, so the
- * Host/Origin fence and browser authentication gate every caller.
+ * The web-server slice the plugin registers routes on. Route admission is
+ * host-owned: the webserver applies the registration's `auth` policy before
+ * the handler (the composition's connection service answers
+ * `webserver/authorize` with the Host/Origin fence and browser
+ * authentication), so the plugin declares `auth: 'required'` and never fences
+ * a request itself.
  */
-export interface ConnectionLike {
-  requestRejection(request: { readonly headers: import('node:http').IncomingMessage['headers'] }): 401 | 403 | undefined
-}
-
-/** The web-server slice the plugin registers routes on. */
 export interface WebServerLike {
   register(route: {
     kind: 'exact' | 'prefix'
     path: string
+    /** Admission policy: these routes are only served to an authenticated peer. */
+    auth?: 'required'
     handler: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void | Promise<void>
   }): () => void
 }

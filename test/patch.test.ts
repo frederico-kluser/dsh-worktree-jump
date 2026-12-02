@@ -44,7 +44,7 @@ test('applying the insert leaves existing rows byte-identical and adds one row',
     { id: 'modules', name: '@deepseek-ai/dsh-client-modules' },
   ]
   const patches: PatchOptions[] = [{ insert: [{ id: 'worktree-jump', name: './lib/index.js' }] }]
-  const applied = applyEntryPatches(base, patches, () => {})
+  const { data: applied } = applyEntryPatches(base, patches, () => {})
   assert.equal(applied.length, 3)
   assert.deepEqual(applied[0], base[0])
   assert.deepEqual(applied[1], base[1])
@@ -55,7 +55,7 @@ test('applying the insert leaves existing rows byte-identical and adds one row',
 
 test('an empty patch list leaves the entry list untouched', () => {
   const base = [{ id: 'webserver', name: '@deepseek-ai/dsh-host-webserver' }]
-  const applied = applyEntryPatches(base, [], () => {})
+  const { data: applied } = applyEntryPatches(base, [], () => {})
   assert.equal(applied.length, 1)
   assert.deepEqual(applied[0], base[0])
 })

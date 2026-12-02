@@ -1,9 +1,10 @@
 {
   "name": "dsh-worktree-jump",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "DSH web button to create a git worktree and transport the current conversation into it",
   "type": "module",
+  "packageManager": "pnpm@11.28.5",
   "main": "./lib/index.js",
   "types": "./lib/types/index.d.ts",
   "exports": {
