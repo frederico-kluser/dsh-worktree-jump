@@ -8,7 +8,7 @@ assignees: ''
 
 <!--
   SECURITY VULNERABILITIES: do NOT use this form. Report them privately via
-  SECURITY.md (GitHub Private Vulnerability Reporting) or security@frederico-kluser.example.
+  SECURITY.md (GitHub Private Vulnerability Reporting).
 -->
 
 ## Describe the bug
@@ -43,9 +43,10 @@ assignees: ''
 ## Environment
 
 - **dsh-worktree-jump** version / commit:
-- Runtime / language version:
+- **DeepSeek Harness** version / commit (the plugin requires DSH >= 0.2.2-rc.2):
 - Operating system and version:
-- Installation method (npm, pip, source, container):
+- Installation method (`dsh plugin add github:frederico-kluser/dsh-worktree-jump`, local checkout patch row, ...):
+- Browser (for trigger/dialog problems):
 
 ## Additional context
 
