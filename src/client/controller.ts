@@ -122,6 +122,7 @@ export class WorktreeController {
   }
 
   private async runStatus(sessionId: string, cwd: string): Promise<void> {
+    const hadCached = this.status.getSnapshot().has(cwd)
     try {
       const url = new URL(WORKTREE_STATUS_ROUTE, hostBase())
       url.searchParams.set('sessionId', sessionId)
@@ -133,9 +134,9 @@ export class WorktreeController {
       const payload = (await response.json()) as WorktreeStatusPayload
       this.publish(cwd, payload)
     } catch {
-      // An unreachable host reads as no repository: the header shows no
-      // button rather than a broken one.
-      this.publish(cwd, undefined)
+      // Preserve an already-loaded snapshot across transient background
+      // refresh hiccups; an initial failure stays absent (button hidden).
+      if (!hadCached) this.publish(cwd, undefined)
     }
   }
 

@@ -5,41 +5,42 @@
 [![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-yellow.svg)](https://conventionalcommits.org)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/frederico-kluser/dsh-worktree-jump/badge)](https://securityscorecards.dev/viewer/?uri=github.com/frederico-kluser/dsh-worktree-jump)
 
-A DeepSeek Harness (DSH) plugin: **one trigger in the New-Conversation screen that creates a git worktree from the picked folder and starts the conversation inside it.**
+A DeepSeek Harness (DSH) plugin: **a native worktree switcher in the New-Session hero row and active conversation header to jump between recent/open git worktrees or create a new one and continue inside it.**
 
-In a new conversation (after the workspace folder is picked), a compact chip appears immediately to the **left** of the **Choose workspace** selector — same row, same style: **🌿 New worktree · <repo>**. Click it, type a name (e.g. `my-feature`), confirm — and the conversation starts inside `<repo>/.worktrees/<my-feature>`, with the model working there. The trigger appears only while the conversation is still blank (no message sent yet) and the picked folder is inside a git repository; once the conversation starts, it never shows again.
+In a new conversation (once a git folder is picked), a compact DSH-native chip appears in the official **`conversation.hero.options`** slot on the right of the hero row — showing the active branch, a subtle worktree count badge when multiple worktrees exist, and a dropdown chevron: **🌿 main `3` ⌄**. Once a conversation is active, the same switcher moves to a compact framed utility in **`conversation.session.header.utilities`** so you can switch or fork into another worktree at any time.
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │  hero headline (fish …)                                       │
-│  [🌿 New worktree ·   [📁 folder selector]  [mode selector]   │ ← the trigger (this plugin), left of the workspace chip
-│   my-repo]                                                    │
+│  [📁 folder selector ⌄]  [mode selector ⌄]    [🌿 main  3 ⌄] │ ← official conversation.hero.options slot
 │  ┌─ composer card ──────────────────────────────────────────┐ │
 │  │  Type a message…                                          │ │
 │  └──────────────────────────────────────────────────────────┘ │
 └──────────────────────────────────────────────────────────────┘
         │ click the trigger
         ▼
-┌─ Create a worktree ──────────────────────────────────────────┐
-│  Worktree name  [ my-feature              ]                  │
-│  Letters, digits, dots, underscores, hyphens.                │
-│  Repository: /home/you/proj  ·  main                         │
-│  Existing worktrees · start inside one instead               │
-│  ┌──────────────────────────────────────────────────────┐    │
-│  │ existing-branch                                      │    │  ← one button per existing worktree
-│  │ hotfix-login                                         │    │
-│  └──────────────────────────────────────────────────────┘    │
-│                        [Cancel]  [Create and start]          │
+┌─ Worktrees menu (DSH Menu primitive) ────────────────────────┐
+│  [🔍 Filter worktrees… ]  (shown when >= 4 worktrees)        │
+│  Recent & open                                            2  │
+│   🌿 feat-auth   [Current]                                ✓  │
+│      .worktrees/feat-auth                                    │
+│   🌿 main        [Main]                                  3d  │
+│      my-repo · Latest session title                          │
+│  ──────────────────────────────────────────────────────────  │
+│  Other worktrees                                          1  │
+│   🌿 hotfix-login                                            │
+│      .worktrees/hotfix-login                                 │
+│  ──────────────────────────────────────────────────────────  │
+│   + New worktree…     ← opens focused Modal with live check  │
 └──────────────────────────────────────────────────────────────┘
-        │  host: git worktree add <repo>/.worktrees/<name> -b <name>
-        │        + fork the blank Session with meta.cwd = worktree
+        │  Hero + open workspace: reuses its blank session via uiWorkspace.openWorkspace
+        │  Otherwise: host creates/resolves worktree + forks Session with meta.cwd = worktree
         ▼
-  the conversation starts inside the worktree
-  (sidebar nests the child under the source; a Workspace is
-   created over the worktree directory)
+  the conversation switches to or continues inside the chosen worktree
+  (sidebar groups it under the worktree's Workspace; switching back to Main is 1 click)
 ```
 
-Existing worktrees are **pickable**: each one renders as a button (its branch name); clicking starts the conversation inside that directory — no new worktree is created, the same host-side fork flow runs with `meta.cwd` pointed at the chosen directory.
+**Recent & open** worktrees (current, running sessions with a live spinner dot, recent sessions with relative age and last session title, or worktrees already open as a DSH Workspace) appear first — including the **Main** worktree so you can always jump back in one click. **Other worktrees** appear below, and **+ New worktree…** stays pinned at the footer to open the focused creation dialog with live name and collision validation.
 
 ## Localization
 
@@ -128,14 +129,14 @@ Build and tests expect a DeepSeek Harness checkout nearby (for the TypeScript to
 ```sh
 DSH_CHECKOUT=/path/to/deepseek-harness npm run setup   # or pnpm run setup
 npm run build      # tsc typecheck + tsdown (node half ESM + browser CJS factory bundle)
-npm test           # 42 node:test cases
+npm test           # 49 node:test cases
 ```
 
 Tests are **fully isolated by construction**: real git only inside `os.tmpdir()` fixtures, no ports, no sockets, no `DSH_HOME` access, no network. Doubles follow behavioral contracts (the subprocess double spawns real processes through the spawn-spec shape, so a runtime change breaks tests loudly); the patch-semantics tests run the vendored harness code (`applyEntryPatches`) itself. The suite asserts the security behaviors adversarially: the host-owned admission policy (every route declares `auth: 'required'`), method guards, media-type and body-size refusals, unknown sessions, non-repositories, name forgery, and that the fork always lands on the worktree path — never the original folder.
 
 ## Verified API surface
 
-Everything the plugin touches was checked against real DSH sources, not prose: `webServer.register` exact routes, the `auth` admission policy, and duplicate-throw semantics (`@deepseek-ai/dsh-host-webserver`; the connection service is what answers `webserver/authorize`, per the `v0.2.2-rc.2` upgrade guide), `subprocess` spawn-spec subprocesses, `sessionQuery.observeSession` (exact observations with projections), `agents.create` with `meta.cwd` override + seed/inheritedEventCount (`@deepseek-ai/dsh-agent` `CreateAgentOptions`), `agentPresets.resolve/mount`, `workspaceRegistry.create/attachSession`, the `conversation.input.overlay` slot (the shipped `ui-commands` popup is the reference) and the `SessionSnapshot.blank` gate, the client-module `dsh.client`/`exports["./client"]` browser roster, the `__ModuleLoader__.load({id, factory})` CJS-factory bundle contract, and the live user-patch watcher (`watchUserPatches` → `entry.update`, which no-ops unchanged entries — the property that makes hot activation safe).
+Everything the plugin touches was checked against real DSH sources, not prose: `webServer.register` exact routes, the `auth` admission policy, and duplicate-throw semantics (`@deepseek-ai/dsh-host-webserver`; the connection service is what answers `webserver/authorize`, per the `v0.2.2-rc.2` upgrade guide), `subprocess` spawn-spec subprocesses, `sessionQuery.observeSession` (exact observations with projections), `agents.create` with `meta.cwd` override + seed/inheritedEventCount (`@deepseek-ai/dsh-agent` `CreateAgentOptions`), `agentPresets.resolve/mount`, `workspaceRegistry.create/attachSession`, the official `conversation.hero.options` and `conversation.session.header.utilities` slots plus `Menu`, `MenuItemButton`, `Input`, `Modal`, `StateDot`, `Tooltip`, and `Button` from `@deepseek-ai/dsh-client-ui-primitives`, the `SessionSnapshot.blank` gate, the client-module `dsh.client`/`exports["./client"]` browser roster, the `__ModuleLoader__.load({id, factory})` CJS-factory bundle contract, and the live user-patch watcher (`watchUserPatches` → `entry.update`, which no-ops unchanged entries — the property that makes hot activation safe).
 
 The host half requires **DSH 0.2.2-rc.2 or newer**: that release moved route admission to the web host (`auth` policy + `webserver/authorize`) and removed `connection.requestRejection`.
 
