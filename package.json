@@ -3,6 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "description": "DSH web button to create a git worktree and transport the current conversation into it",
+  "homepage": "https://github.com/frederico-kluser/dsh-worktree-jump#readme",
   "type": "module",
   "packageManager": "pnpm@11.28.5",
   "main": "./lib/index.js",
@@ -27,7 +28,8 @@
     "LICENSE"
   ],
   "engines": {
-    "node": ">=24"
+    "node": ">=24",
+    "dsh": ">=0.2.2-rc.2"
   },
   "dsh": {
     "bundle": {
@@ -53,7 +55,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ondokai/dsh-worktree-jump.git"
+    "url": "git+https://github.com/frederico-kluser/dsh-worktree-jump.git"
   },
   "keywords": [
     "dsh-plugin",
