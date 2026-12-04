@@ -22,6 +22,7 @@ on:
     branches:
       - "main"
   pull_request:
+  workflow_dispatch:
 
 # Privilégio mínimo: o CI só precisa de ler o repositório.
 permissions:
