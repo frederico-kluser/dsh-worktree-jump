@@ -98,9 +98,9 @@ Point your profile's `cordis.patch.yml` at the built entry — and make sure the
 
 ## How It Works (Why a Fork Is the Transport)
 
-A DSH Session header's `cwd` is **frozen creation metadata** — the system prompt's `{{cwd}}`, the shell tool's default workdir, and the sandbox root all derive from it, so there is no in-place directory switch.
+A DSH Session header's `cwd` is **frozen creation metadata**. The active working directory is owned by DSH's working-directory service, and the experimental “Change requests & worktrees” bundle (off by default) can create a worktree at session start and let the model enter or leave worktrees inside the current checkout's `.agents/worktrees/` pool through `enter_worktree`/`exit_worktree`. That bundle has no UI to pick among existing worktrees, reaches only that pool, and moves the Session itself.
 
-To carry a conversation into a worktree, this plugin runs the same host-side fork flow as DSH itself (`sessionQuery.observeSession` → `agents.create` with a balanced completed-turn seed, `parentSession` lineage, the source's mounted agent preset, and the current default model), overriding **`meta.cwd`** to the worktree directory:
+To carry a conversation into any linked worktree — including the repository's `main`, without depending on that experimental bundle — this plugin runs the same host-side fork flow as DSH itself (`sessionQuery.observeSession` → `agents.create` with a balanced completed-turn seed, `parentSession` lineage, the source's mounted agent preset, and the current default model), overriding **`meta.cwd`** to the worktree directory:
 
 1. **Validate** the worktree name (`1–64` chars matching `/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/`) — one safe filesystem and git branch segment.
 2. **Plan** the target path (defaults to `<repoRoot>/.worktrees/<name>`, configurable via `worktreeRoot`).
