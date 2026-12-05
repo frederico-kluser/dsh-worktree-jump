@@ -10,6 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   at release time (see `cliff.toml` and the release automation in `.github/workflows/`).
 - Compare views: <https://github.com/frederico-kluser/dsh-worktree-jump/compare/>
 
+## [0.2.2](https://github.com/frederico-kluser/dsh-worktree-jump/compare/v0.2.1...v0.2.2) (2026-12-05)
+
+
+### Documentation
+
+* **readme:** add a demo GIF of the worktree switch ([#8](https://github.com/frederico-kluser/dsh-worktree-jump/issues/8)) ([b5694ec](https://github.com/frederico-kluser/dsh-worktree-jump/commit/b5694ece7a93f64138f77ededbef7d5edd2c3bd7))
+
 ## [0.2.1](https://github.com/frederico-kluser/dsh-worktree-jump/compare/v0.2.0...v0.2.1) (2026-12-04)
 
 
