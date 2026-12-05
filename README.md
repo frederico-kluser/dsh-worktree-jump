@@ -9,7 +9,7 @@
 A native **DeepSeek Harness (DSH)** plugin to **switch between recent and open git worktrees or spin up a new worktree and move your conversation straight into it** — without touching the terminal.
 
 <p align="center">
-  <img src="./docs/images/worktree-menu.png" alt="dsh-worktree-jump native worktree switcher menu showing Recent & open worktrees, Other worktrees, and New worktree action" width="820" />
+  <img src="./docs/images/worktree-jump-demo.gif" alt="Demo: on main the agent finds a flaky test, the worktree chip in the session header opens the menu, New worktree… creates fix-flaky-refund, and the same conversation keeps going inside the new worktree" width="820" />
 </p>
 
 ## Highlights
@@ -38,6 +38,10 @@ Clicking the chip opens a native DSH `<Menu>` partitioned into **Recent & open**
 
 - **On a blank New Session:** picking a worktree with an open DSH Workspace switches cleanly via `uiWorkspace.openWorkspace` (reusing its blank session); otherwise the host creates the Workspace and starts a fresh session there.
 - **In an active conversation:** picking a worktree forks the conversation through its last completed turn into that worktree so the model continues right where you left off.
+
+<p align="center">
+  <img src="./docs/images/worktree-menu.png" alt="dsh-worktree-jump native worktree switcher menu showing Recent & open worktrees, Other worktrees, and New worktree action" width="820" />
+</p>
 
 ### 3. Focused Creation Dialog
 
